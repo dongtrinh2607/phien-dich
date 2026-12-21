@@ -1,7 +1,7 @@
 {
   "name": "Phiên Dịch Trung",
   "short_name": "Dịch Trung",
-  "description": "Phiên dịch Việt ⇄ Trung khi nói chuyện, nhắn WeChat với bạn hàng Trung Quốc.",
+  "description": "Phiên dịch Việt ⇄ Trung qua chữ và ảnh khi làm việc với bạn hàng Trung Quốc.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

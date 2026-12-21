@@ -46,13 +46,14 @@
   textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font-size:16px; font-family:inherit; max-height:120px; min-height:44px; }
   .send { background:var(--red); color:#fff; border:0; border-radius:12px; height:44px; padding:0 16px; font-size:15px; font-weight:700; }
   .hint { font-size:12px; color:var(--mute); margin:4px 2px 8px; }
-  .mics { display:flex; gap:10px; }
-  .mic { flex:1; border:0; border-radius:16px; padding:14px 6px; font-size:17px; font-weight:700; color:#fff; display:flex; flex-direction:column; align-items:center; gap:2px; }
-  .mic small { font-weight:400; font-size:12px; opacity:.85; }
-  .mic.vi { background:#1f6f43; }
-  .mic.zh { background:var(--red); }
-  .mic.rec { animation:pulse 1s infinite; outline:4px solid var(--gold); }
-  @keyframes pulse { 50% { filter:brightness(1.25); } }
+  .pic { display:block; width:100%; background:#1f6f43; color:#fff; border-radius:14px; padding:14px; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
+  .pic small { display:block; font-weight:400; font-size:12px; opacity:.85; margin-top:2px; }
+  .pic:focus-within { outline:3px solid var(--gold); }
+  .pic input { position:absolute; opacity:0; width:1px; height:1px; }
+  .msg img.thumb { max-width:130px; max-height:130px; border-radius:8px; display:block; margin:6px 0; }
+  .ln { padding:7px 0; border-top:1px solid var(--line); }
+  .ln .o { font-size:13px; color:var(--mute); white-space:pre-line; }
+  .ln .d { font-size:17px; font-weight:600; line-height:1.4; white-space:pre-line; }
 
   /* Câu mẫu */
   .search { width:100%; border:1px solid var(--line); border-radius:12px; padding:11px; font-size:16px; margin-bottom:10px; }
@@ -106,14 +107,11 @@
     <div id="log"></div>
     <div id="composer">
       <div class="typerow">
-        <textarea id="inp" rows="1" placeholder="Gõ tiếng Việt, hoặc dán tin WeChat tiếng Trung…"></textarea>
+        <textarea id="inp" rows="1" placeholder="Gõ hoặc dán chữ, ảnh…"></textarea>
         <button class="send" id="sendBtn">Dịch</button>
       </div>
       <div class="hint">Tự nhận: chữ Việt → dịch sang Trung, chữ Hán → dịch sang Việt.</div>
-      <div class="mics">
-        <button class="mic vi" id="micVi">🎤 Anh nói<small>Tiếng Việt → Trung</small></button>
-        <button class="mic zh" id="micZh">🎤 对方说<small>Bạn TQ nói → Việt</small></button>
-      </div>
+      <label class="pic">📷 Dịch ảnh<small>Chụp hoặc chọn ảnh bảng giá, nhãn kiện, tin WeChat</small><input type="file" id="pic" accept="image/*"></label>
     </div>
   </section>
 
@@ -169,7 +167,7 @@
 <div id="toast"></div>
 
 <script>
-const APP_VER = 3; // tăng cùng VERSION trong sw.js
+const APP_VER = 4; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -227,14 +225,14 @@ function readHash() {
   const h = location.hash; history.replaceState(null, '', location.pathname); applySetup(h);
 }
 readHash(); window.addEventListener('hashchange', readHash);
-const AI_ERR = { 'het-luot': 'Hết lượt Claude hôm nay', 'sai-ma': 'Sai mã riêng', 'sai-khoa': 'Khóa Claude bị sai', 'claude-tu-choi': 'Claude từ chối, anh xem tài khoản API còn tiền không' };
+const AI_ERR = { 'anh-qua-lon': 'Ảnh lớn quá', 'het-luot': 'Hết lượt Claude hôm nay', 'sai-ma': 'Sai mã riêng', 'sai-khoa': 'Khóa Claude bị sai', 'claude-tu-choi': 'Claude từ chối, anh xem tài khoản API còn tiền không' };
 async function translateAI(text, dir) {
   if (!AI) return null;
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
   try {
     const r = await fetch(AI.may, { method: 'POST', signal: ctl.signal,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI.ma },
-      body: JSON.stringify({ text, dir, hist: hist.slice(-6).map(({ dir, src, dst }) => ({ dir, src, dst })) }) });
+      body: JSON.stringify({ text, dir, hist: hist.slice(-6).map(({ dir, src, dst }) => ({ dir: dir === 'vi2zh' ? dir : 'zh2vi', src, dst })) }) });
     const j = await r.json();
     if (r.ok && j.dst) return j.dst;
     toast((AI_ERR[j.loi] || 'Claude đang lỗi') + ' — dùng tạm Google', 3500);
@@ -291,7 +289,10 @@ function speak(text, lang) {
 const HKEY = 'pd-history';
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { hist = []; }
-function saveHist() { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-200))); }
+function saveHist() {
+  const put = (h) => localStorage.setItem(HKEY, JSON.stringify(h));
+  try { put(hist.slice(-200)); } catch (e) { try { put(hist.slice(-200).map(({ thumb, ...m }) => m)); } catch (e2) {} } // đầy bộ nhớ: bỏ ảnh nhỏ, giữ chữ
+}
 
 // Khi đã cài Claude, ghi rõ câu nào dịch bằng gì
 const tag = (m) => AI && 'ai' in m ? ` <small style="opacity:.7">· ${m.ai ? 'Claude' : 'Google'}</small>` : '';
@@ -299,13 +300,16 @@ const tag = (m) => AI && 'ai' in m ? ` <small style="opacity:.7">· ${m.ai ? 'Cl
 function render() {
   const log = $('log');
   if (!hist.length) {
-    log.innerHTML = `<div class="empty">Bấm <b>🎤 Anh nói</b> rồi nói tiếng Việt,<br>app dịch sang tiếng Trung và đọc to cho bạn TQ nghe.<br><br>Bạn TQ trả lời thì bấm <b>🎤 对方说</b>.<br><br>Tin WeChat: dán vào ô dưới rồi bấm <b>Dịch</b>.</div>`;
+    log.innerHTML = `<div class="empty">Gõ tiếng Việt hoặc dán tin WeChat tiếng Trung<br>vào ô dưới rồi bấm <b>Dịch</b>.<br><br>Có ảnh bảng giá, nhãn kiện, ảnh chụp WeChat<br>thì bấm <b>📷 Dịch ảnh</b>.</div>`;
     return;
   }
   log.innerHTML = hist.map((m, i) => {
     const zh = m.dir === 'vi2zh' ? m.dst : m.src;
     const vi = m.dir === 'vi2zh' ? m.src : m.dst;
     const py = m.py || '';
+    if (m.dir === 'img') return `<div class="msg them"><div class="src">📷 Ảnh${tag(m)}</div>${m.thumb ? `<img class="thumb" src="${esc(m.thumb)}" alt="Ảnh đã dịch">` : ''}
+      ${m.lines.map((l) => `<div class="ln"><div class="o">${esc(l.src)}</div><div class="d">${esc(l.dst)}</div></div>`).join('')}
+      <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép bản dịch</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
     if (m.dir === 'vi2zh') return `<div class="msg me"><div class="src">🇻🇳 ${esc(vi)}${tag(m)}</div><div class="zh">${esc(zh)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}
       <div class="acts"><button data-a="say" data-i="${i}">🔊 Đọc</button><button data-a="big" data-i="${i}">🔍 Phóng to</button><button data-a="copy" data-i="${i}">📋 Chép tiếng Trung</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
     return `<div class="msg them"><div class="src">🇨🇳 ${esc(zh)}${tag(m)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
@@ -320,11 +324,11 @@ $('log').addEventListener('click', (e) => {
   const zh = m.dir === 'vi2zh' ? m.dst : m.src;
   if (b.dataset.a === 'say') speak(zh, 'zh');
   if (b.dataset.a === 'big') openBig(zh, m.py, m.src);
-  if (b.dataset.a === 'copy') copy(m.dir === 'vi2zh' ? m.dst : m.dst);
+  if (b.dataset.a === 'copy') copy(m.dst, m.dir !== 'vi2zh');
   if (b.dataset.a === 'del') { hist.splice(+b.dataset.i, 1); saveHist(); render(); }
 });
-async function copy(t) {
-  try { await navigator.clipboard.writeText(t); toast('Đã chép, dán vào WeChat được rồi'); }
+async function copy(t, isVi) {
+  try { await navigator.clipboard.writeText(t); toast(isVi ? 'Đã chép bản tiếng Việt' : 'Đã chép, dán vào WeChat được rồi'); }
   catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Đã chép'); }
 }
 
@@ -357,7 +361,7 @@ function fixZh(vi, zh) {
   return zh;
 }
 
-async function doTranslate(text, dir, autoSpeak) {
+async function doTranslate(text, dir) {
   text = text.trim(); if (!text) return;
   const live = document.createElement('div'); live.className = 'live'; live.textContent = 'Đang dịch…';
   if (!hist.length) $('log').innerHTML = '';
@@ -375,7 +379,6 @@ async function doTranslate(text, dir, autoSpeak) {
     const zh = dir === 'vi2zh' ? dst : text;
     hist.push({ dir, src: text, dst, py: pinyinOf(zh), ai, t: Date.now() });
     saveHist(); render();
-    if (autoSpeak) speak(dir === 'vi2zh' ? dst : dst, dir === 'vi2zh' ? 'zh' : 'vi');
   } catch (e) {
     live.remove();
     toast('Không dịch được — anh kiểm tra mạng rồi thử lại', 3000);
@@ -389,45 +392,54 @@ $('sendBtn').onclick = () => {
   const t = inp.value; if (!t.trim()) return;
   inp.value = ''; inp.style.height = 'auto';
   if (/#may=\S+&ma=/.test(t)) { applySetup(t); return; }
-  doTranslate(t, hasHan(t) ? 'zh2vi' : 'vi2zh', false);
+  doTranslate(t, hasHan(t) ? 'zh2vi' : 'vi2zh');
 };
 
-// ---------- Nói (nhận giọng) ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recBtn = null;
-function startRec(dir, btn) {
-  if (rec) { rec.stop(); return; }
-  if (!SR) { toast('Máy này chưa nghe được trực tiếp. Anh bấm vào ô gõ, chọn 🎤 trên bàn phím để nói, rồi bấm Dịch.', 4500); inp.focus(); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  rec = new SR();
-  rec.lang = dir === 'vi2zh' ? 'vi-VN' : 'zh-CN';
-  rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-  recBtn = btn; btn.classList.add('rec');
-  let finalText = '';
-  if (!hist.length) $('log').innerHTML = '';
-  const live = document.createElement('div'); live.className = 'live';
-  live.textContent = dir === 'vi2zh' ? 'Anh nói đi…' : '请说中文…';
-  $('log').appendChild(live); $('log').scrollTop = 1e9;
-  rec.onresult = (e) => {
-    let interim = ''; finalText = '';
-    for (const r of e.results) { if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
-    live.textContent = finalText + interim;
-  };
-  rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Anh cho phép app dùng micro trong cài đặt trình duyệt nhé', 3500);
-    else if (e.error === 'no-speech') toast('Chưa nghe thấy gì, anh bấm lại nhé');
-  };
-  rec.onend = () => {
-    btn.classList.remove('rec'); rec = null;
-    const t = (finalText || live.textContent).trim();
-    live.remove();
-    if (t && t !== 'Anh nói đi…' && t !== '请说中文…') doTranslate(t, dir, true);
-    else if (!hist.length) render();
-  };
-  try { rec.start(); } catch (e) { btn.classList.remove('rec'); rec = null; live.remove(); }
+// ---------- Dịch ảnh (cần Claude) ----------
+async function shrink(file, side, q) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  } finally { URL.revokeObjectURL(url); }
 }
-$('micVi').onclick = () => startRec('vi2zh', $('micVi'));
-$('micZh').onclick = () => startRec('zh2vi', $('micZh'));
+let imgBusy = false;
+async function doImage(file) {
+  if (imgBusy) { toast('Đang dịch ảnh trước, anh đợi chút'); return; }
+  if (!AI) { toast('Dịch ảnh cần bật Claude: anh dán link cài đặt vào ô dịch rồi bấm Dịch', 4500); return; }
+  imgBusy = true;
+  const live = document.createElement('div'); live.className = 'live'; live.textContent = 'Đang đọc ảnh…';
+  if (!hist.length) $('log').innerHTML = '';
+  $('log').appendChild(live); $('log').scrollTop = 1e9;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 45000);
+  let err = '';
+  try {
+    let big, thumb;
+    try { big = await shrink(file, 2200, 0.85); thumb = await shrink(file, 260, 0.6); } catch (e) { err = 'Không mở được ảnh này, anh thử ảnh khác hoặc chụp màn hình lại'; }
+    if (!err) {
+      const r = await fetch(AI.may, { method: 'POST', signal: ctl.signal,
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI.ma },
+        body: JSON.stringify({ image: big.slice(big.indexOf(',') + 1) }) });
+      const j = await r.json();
+      if (!r.ok || !Array.isArray(j.lines)) err = AI_ERR[j.loi] || 'Claude chưa đọc được ảnh, anh thử lại';
+      else if (!j.lines.length) err = 'Không thấy chữ Trung trong ảnh';
+      else {
+        hist.push({ dir: 'img', src: j.lines.map((l) => l.src).join('\n'), dst: j.lines.map((l) => l.dst).join('\n'), lines: j.lines, thumb, ai: true, t: Date.now() });
+        saveHist();
+      }
+    }
+  } catch (e) { err = 'Không gọi được Claude, anh kiểm tra mạng rồi thử lại'; }
+  clearTimeout(t); imgBusy = false; live.remove(); render();
+  if (err) toast(err, 4000);
+}
+$('pic').onchange = () => { const f = $('pic').files[0]; $('pic').value = ''; if (f) doImage(f); };
+inp.addEventListener('paste', (e) => {
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+  if (f) { e.preventDefault(); doImage(f); }
+});
 
 // ---------- Phóng to ----------
 let bigText = '';
