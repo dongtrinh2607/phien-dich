@@ -46,6 +46,8 @@
   .pic small { display:block; font-weight:400; font-size:12px; opacity:.85; margin-top:2px; }
   .pic:focus-within { outline:3px solid var(--gold); }
   .pic input { position:absolute; opacity:0; width:1px; height:1px; }
+  .mic { display:block; width:100%; border:0; background:var(--red); color:#fff; border-radius:14px; padding:14px; font-size:17px; font-weight:700; font-family:inherit; }
+  .mic.rec { background:#8a0a20; outline:3px solid var(--gold); }
   .msg img.thumb { max-width:130px; max-height:130px; border-radius:8px; display:block; margin:6px 0; }
   .ln { padding:7px 0; border-top:1px solid var(--line); }
   .ln .o { font-size:13px; color:var(--mute); white-space:pre-line; }
@@ -86,6 +88,7 @@
         <button class="send" id="sendBtn">Dịch</button>
       </div>
       <div class="hint">Tự nhận: chữ Việt → dịch sang Trung, chữ Hán → dịch sang Việt.</div>
+      <button class="mic" id="mic" type="button">🎤 Nói tiếng Việt</button>
     </div>
   </section>
 
@@ -106,7 +109,7 @@
 <div id="toast"></div>
 
 <script>
-const APP_VER = 5; // tăng cùng VERSION trong sw.js
+const APP_VER = 6; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -233,7 +236,7 @@ const tag = (m) => AI && 'ai' in m ? ` <small style="opacity:.7">· ${m.ai ? 'Cl
 function render() {
   const log = $('log');
   if (!hist.length) {
-    log.innerHTML = `<div class="empty">Gõ tiếng Việt hoặc dán tin WeChat tiếng Trung<br>vào ô dưới rồi bấm <b>Dịch</b>.<br><br>Có ảnh bảng giá, nhãn kiện, ảnh chụp WeChat<br>thì bấm <b>📷 Dịch ảnh</b> ở trên.</div>`;
+    log.innerHTML = `<div class="empty">Gõ tiếng Việt hoặc dán tin WeChat tiếng Trung<br>vào ô dưới rồi bấm <b>Dịch</b>.<br><br>Muốn nói thì bấm <b>🎤 Nói tiếng Việt</b>.<br><br>Có ảnh bảng giá, nhãn kiện, ảnh chụp WeChat<br>thì bấm <b>📷 Dịch ảnh</b> ở trên.</div>`;
     return;
   }
   log.innerHTML = hist.map((m, i) => {
@@ -374,6 +377,31 @@ inp.addEventListener('paste', (e) => {
   const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
   if (f) { e.preventDefault(); doImage(f); }
 });
+
+// ---------- Nói tiếng Việt → chữ Việt → chữ Trung ----------
+let rec = null;
+const micOff = () => { rec = null; $('mic').classList.remove('rec'); $('mic').textContent = '🎤 Nói tiếng Việt'; };
+const grow = () => inp.dispatchEvent(new Event('input'));
+$('mic').onclick = () => {
+  if (rec) { rec.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const useKeyboard = () => { toast('Máy này không cho app nghe trực tiếp. Anh chạm ô gõ, bấm 🎤 trên bàn phím để nói, rồi bấm Dịch', 5500); inp.focus(); };
+  if (!SR) { useKeyboard(); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const before = inp.value; let heard = '', err = '';
+  rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = (e) => { heard = [...e.results].map((r) => r[0].transcript).join('').trim(); inp.value = heard; grow(); };
+  rec.onerror = (e) => { err = e.error; };
+  rec.onend = () => {
+    micOff(); inp.value = before; grow();
+    if (heard) doTranslate(heard, 'vi2zh');
+    else if (err === 'not-allowed') toast('Anh cho phép app dùng micro trong cài đặt trình duyệt nhé', 4000);
+    else if (err === 'service-not-allowed' || err === 'language-not-supported') useKeyboard();
+    else if (err === 'network') toast('Mạng yếu nên chưa nghe được, anh thử lại', 3000);
+    else if (err !== 'aborted') toast('Chưa nghe thấy gì, anh bấm lại rồi nói nhé', 3000);
+  };
+  try { rec.start(); $('mic').classList.add('rec'); $('mic').textContent = '● Đang nghe… bấm để dừng'; } catch (e) { micOff(); useKeyboard(); }
+};
 
 // ---------- Phóng to ----------
 let bigText = '';
