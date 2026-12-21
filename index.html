@@ -17,15 +17,10 @@
     font-family:-apple-system,"Segoe UI",Roboto,"Microsoft YaHei","PingFang SC",sans-serif; }
   body { display:flex; flex-direction:column; }
   header { background:var(--red); color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 14px 0; }
-  header h1 { margin:0 0 8px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  header h1 { margin:0 0 10px; font-size:18px; display:flex; align-items:center; gap:8px; }
   header h1 small { font-weight:400; opacity:.75; font-size:12px; margin-left:auto; }
-  nav { display:flex; }
-  nav button { flex:1; background:none; border:0; color:#ffd7dc; font-size:15px; padding:10px 0 11px; border-bottom:3px solid transparent; font-weight:600; }
-  nav button.on { color:#fff; border-color:var(--gold); }
   main { flex:1; overflow:hidden; position:relative; }
-  .tab { position:absolute; inset:0; overflow-y:auto; display:none; padding:12px 12px 20px; }
-  .tab.on { display:block; }
-  #tabChat.on { display:flex; flex-direction:column; padding:0; }
+  #tabChat { height:100%; display:flex; flex-direction:column; padding:0; }
 
   /* Hội thoại */
   #log { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
@@ -46,6 +41,7 @@
   textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font-size:16px; font-family:inherit; max-height:120px; min-height:44px; }
   .send { background:var(--red); color:#fff; border:0; border-radius:12px; height:44px; padding:0 16px; font-size:15px; font-weight:700; }
   .hint { font-size:12px; color:var(--mute); margin:4px 2px 8px; }
+  .top { padding:10px 12px; background:#fff; border-bottom:1px solid var(--line); }
   .pic { display:block; width:100%; background:#1f6f43; color:#fff; border-radius:14px; padding:14px; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
   .pic small { display:block; font-weight:400; font-size:12px; opacity:.85; margin-top:2px; }
   .pic:focus-within { outline:3px solid var(--gold); }
@@ -55,25 +51,6 @@
   .ln .o { font-size:13px; color:var(--mute); white-space:pre-line; }
   .ln .d { font-size:17px; font-weight:600; line-height:1.4; white-space:pre-line; }
 
-  /* Câu mẫu */
-  .search { width:100%; border:1px solid var(--line); border-radius:12px; padding:11px; font-size:16px; margin-bottom:10px; }
-  .grp h3 { font-size:15px; color:var(--red); margin:16px 2px 8px; }
-  .ph { background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:8px; box-shadow:0 1px 2px rgba(0,0,0,.06); display:flex; gap:8px; align-items:center; }
-  .ph .t { flex:1; min-width:0; }
-  .ph .v { font-size:14px; color:#444; }
-  .ph .z { font-size:20px; font-weight:600; margin-top:2px; }
-  .ph .p { font-size:12px; color:#a0522d; }
-  .ph button { border:0; background:#fdecee; color:var(--red); width:42px; height:42px; border-radius:50%; font-size:18px; flex:none; }
-
-  /* Đổi tiền */
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
-  .card h3 { margin:0 0 10px; font-size:16px; }
-  .row { display:flex; align-items:center; gap:8px; margin:8px 0; }
-  .row label { width:90px; font-size:14px; color:#444; }
-  .row input { flex:1; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:20px; font-weight:600; min-width:0; }
-  .row .u { width:44px; font-weight:700; }
-  .big { font-size:26px; font-weight:800; color:var(--red); margin-top:6px; }
-  .note { font-size:13px; color:var(--mute); line-height:1.5; }
   .btn { border:0; background:var(--red); color:#fff; padding:11px 14px; border-radius:10px; font-size:15px; font-weight:700; }
   .btn.ghost { background:#fff; color:var(--red); border:1px solid var(--red); }
 
@@ -94,16 +71,14 @@
 <body>
 <header>
   <h1>译 Phiên Dịch Trung <small id="ver"></small></h1>
-  <nav>
-    <button data-tab="tabChat" class="on">Hội thoại</button>
-    <button data-tab="tabPhr">Câu mẫu</button>
-    <button data-tab="tabMoney">Đổi tiền</button>
-  </nav>
 </header>
 
 <main>
   <!-- HỘI THOẠI -->
-  <section id="tabChat" class="tab on">
+  <section id="tabChat" class="chat">
+    <div class="top">
+      <label class="pic">📷 Dịch ảnh<small>Chụp hoặc chọn ảnh bảng giá, nhãn kiện, tin WeChat</small><input type="file" id="pic" accept="image/*"></label>
+    </div>
     <div id="log"></div>
     <div id="composer">
       <div class="typerow">
@@ -111,45 +86,9 @@
         <button class="send" id="sendBtn">Dịch</button>
       </div>
       <div class="hint">Tự nhận: chữ Việt → dịch sang Trung, chữ Hán → dịch sang Việt.</div>
-      <label class="pic">📷 Dịch ảnh<small>Chụp hoặc chọn ảnh bảng giá, nhãn kiện, tin WeChat</small><input type="file" id="pic" accept="image/*"></label>
     </div>
   </section>
 
-  <!-- CÂU MẪU -->
-  <section id="tabPhr" class="tab">
-    <input class="search" id="q" placeholder="Tìm câu… (vd: giá, kiện, size, ship)">
-    <div id="phrases"></div>
-  </section>
-
-  <!-- ĐỔI TIỀN -->
-  <section id="tabMoney" class="tab">
-    <div class="card">
-      <h3>Tỷ giá</h3>
-      <div class="row"><label>1 tệ (¥) =</label><input id="rate" type="number" inputmode="decimal"><span class="u">đ</span></div>
-      <div class="note">Anh sửa tỷ giá theo giá chuyển tiền thực tế, app tự nhớ.</div>
-    </div>
-    <div class="card">
-      <h3>Tệ → Việt</h3>
-      <div class="row"><label>Số tệ</label><input id="cny" type="number" inputmode="decimal" placeholder="vd 1200"><span class="u">¥</span></div>
-      <div class="big" id="cnyOut">—</div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn ghost" id="sayCny">🔊 Đọc giá bằng tiếng Trung</button>
-      </div>
-    </div>
-    <div class="card">
-      <h3>Việt → Tệ</h3>
-      <div class="row"><label>Số tiền Việt</label><input id="vnd" type="number" inputmode="numeric" placeholder="vd 5000000"><span class="u">đ</span></div>
-      <div class="big" id="vndOut">—</div>
-    </div>
-    <div class="card">
-      <h3>Tính giá 1 đôi</h3>
-      <div class="row"><label>Giá 1 kiện</label><input id="bale" type="number" inputmode="decimal" placeholder="tệ"><span class="u">¥</span></div>
-      <div class="row"><label>Số đôi</label><input id="pairs" type="number" inputmode="numeric" placeholder="vd 50"><span class="u">đôi</span></div>
-      <div class="row"><label>Ship về VN</label><input id="ship" type="number" inputmode="numeric" placeholder="đ cả kiện"><span class="u">đ</span></div>
-      <div class="big" id="pairOut">—</div>
-      <div class="note" id="pairNote"></div>
-    </div>
-  </section>
 </main>
 
 <div id="big">
@@ -167,7 +106,7 @@
 <div id="toast"></div>
 
 <script>
-const APP_VER = 4; // tăng cùng VERSION trong sw.js
+const APP_VER = 5; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -175,12 +114,6 @@ const $ = (id) => document.getElementById(id);
 const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
 function toast(t, ms = 2200) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), ms); }
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
-
-// ---------- Tab ----------
-document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === b.dataset.tab));
-});
 
 // ---------- Dịch (Google → Google dự phòng → MyMemory) ----------
 async function fetchT(url, ms = 7000) {
@@ -300,7 +233,7 @@ const tag = (m) => AI && 'ai' in m ? ` <small style="opacity:.7">· ${m.ai ? 'Cl
 function render() {
   const log = $('log');
   if (!hist.length) {
-    log.innerHTML = `<div class="empty">Gõ tiếng Việt hoặc dán tin WeChat tiếng Trung<br>vào ô dưới rồi bấm <b>Dịch</b>.<br><br>Có ảnh bảng giá, nhãn kiện, ảnh chụp WeChat<br>thì bấm <b>📷 Dịch ảnh</b>.</div>`;
+    log.innerHTML = `<div class="empty">Gõ tiếng Việt hoặc dán tin WeChat tiếng Trung<br>vào ô dưới rồi bấm <b>Dịch</b>.<br><br>Có ảnh bảng giá, nhãn kiện, ảnh chụp WeChat<br>thì bấm <b>📷 Dịch ảnh</b> ở trên.</div>`;
     return;
   }
   log.innerHTML = hist.map((m, i) => {
@@ -433,6 +366,7 @@ async function doImage(file) {
     }
   } catch (e) { err = 'Không gọi được Claude, anh kiểm tra mạng rồi thử lại'; }
   clearTimeout(t); imgBusy = false; live.remove(); render();
+  if (!err) { const l = $('log'), m = [...l.querySelectorAll('.msg')].pop(); l.scrollTop = m.offsetTop - l.offsetTop - 8; } // ảnh dài: xem từ dòng đầu
   if (err) toast(err, 4000);
 }
 $('pic').onchange = () => { const f = $('pic').files[0]; $('pic').value = ''; if (f) doImage(f); };
@@ -451,108 +385,9 @@ $('bigClose').onclick = () => $('big').classList.remove('on');
 $('bigFlip').onclick = () => $('big').classList.toggle('flip');
 $('bigSay').onclick = () => speak(bigText, 'zh');
 
-// ---------- Câu mẫu buôn giày si ----------
-const PHRASES = [
-  ['Chào hỏi · WeChat', [
-    ['Xin chào, tôi là người Việt Nam, chuyên buôn giày nữ second hand.', '你好，我是越南人，专门做二手女鞋生意。'],
-    ['Bạn có WeChat không? Kết bạn nhé.', '你有微信吗？加个好友吧。'],
-    ['Tôi không biết tiếng Trung, tôi dùng app dịch, mong bạn thông cảm.', '我不会中文，用翻译软件跟你沟通，请多包涵。'],
-    ['Bạn nói chậm lại được không?', '你可以说慢一点吗？'],
-    ['Bạn gõ chữ cho tôi xem được không?', '你可以打字给我看吗？'],
-    ['Cảm ơn, hợp tác vui vẻ!', '谢谢，合作愉快！'],
-  ]],
-  ['Hỏi hàng', [
-    ['Bạn có những loại giày nữ second hand nào?', '你们有哪些二手女鞋？'],
-    ['Gửi ảnh và video hàng thật cho tôi xem.', '请发实拍图片和视频给我看看。'],
-    ['Một kiện bao nhiêu đôi?', '一包有多少双？'],
-    ['Một kiện nặng bao nhiêu kg?', '一包多少公斤？'],
-    ['Hàng này là loại mấy?', '这批货是几级货？'],
-    ['Tôi cần hàng loại 1, đẹp từ 90% trở lên.', '我要一级货，九成新以上的。'],
-    ['Có giày da thật không?', '有真皮鞋吗？'],
-    ['Có bốt, cao gót, sandal, giày thể thao không?', '有靴子、高跟鞋、凉鞋、运动鞋吗？'],
-    ['Có hàng mới về chưa?', '有新货到了吗？'],
-    ['Tôi đến kho xem hàng được không?', '我可以去仓库看货吗？'],
-  ]],
-  ['Giá · Mặc cả', [
-    ['Một kiện giá bao nhiêu?', '一包多少钱？'],
-    ['Bán theo đôi hay theo kg?', '按双卖还是按公斤卖？'],
-    ['Đắt quá, bớt cho tôi một chút được không?', '太贵了，能便宜一点吗？'],
-    ['Tôi lấy số lượng nhiều, cho tôi giá tốt nhé.', '我拿货量大，给个好价格吧。'],
-    ['Giá này đã gồm phí vận chuyển chưa?', '这个价格包含运费吗？'],
-    ['Giá thấp nhất là bao nhiêu?', '最低价是多少？'],
-    ['Tôi muốn hợp tác lâu dài, tháng nào cũng lấy hàng.', '我想长期合作，每个月都会拿货。'],
-  ]],
-  ['Chất lượng · Hàng lỗi', [
-    ['Hàng có bị rách, bong keo, mốc không?', '货里有破损、开胶、发霉的吗？'],
-    ['Tỷ lệ hàng lỗi khoảng bao nhiêu?', '次品率大概是多少？'],
-    ['Hàng lỗi có được đổi hoặc trừ tiền không?', '次品可以换货或者扣钱吗？'],
-    ['Giày đã được vệ sinh chưa?', '鞋子清洗过了吗？'],
-    ['Kiện này lẫn nhiều giày nam, tôi chỉ cần giày nữ.', '这包混了很多男鞋，我只要女鞋。'],
-    ['Lô hàng lần này kém hơn lần trước.', '这次的货比上次差。'],
-  ]],
-  ['Size', [
-    ['Size từ 35 đến 39.', '尺码35到39码。'],
-    ['Tôi cần nhiều size nhỏ 35, 36, 37.', '我需要多一些小码，35、36、37码。'],
-    ['Không lấy size to từ 40 trở lên.', '40码以上的大码不要。'],
-  ]],
-  ['Đặt cọc · Thanh toán', [
-    ['Phải đặt cọc bao nhiêu?', '要付多少定金？'],
-    ['Tôi thanh toán qua Alipay.', '我用支付宝付款。'],
-    ['Tôi thanh toán qua WeChat.', '我用微信付款。'],
-    ['Tôi đã chuyển tiền rồi, bạn kiểm tra giúp.', '我已经付款了，请查收。'],
-    ['Gửi phiếu hàng cho tôi.', '请把发货单发给我。'],
-  ]],
-  ['Vận chuyển', [
-    ['Khi nào gửi hàng?', '什么时候发货？'],
-    ['Gửi về Hà Nội mất mấy ngày?', '发到河内要几天？'],
-    ['Phí vận chuyển một kg bao nhiêu?', '运费一公斤多少钱？'],
-    ['Gửi mã vận đơn cho tôi.', '请把物流单号发给我。'],
-    ['Hàng gửi đi chưa?', '货发了吗？'],
-    ['Tôi nhận được hàng rồi.', '我已经收到货了。'],
-    ['Hàng chưa đến, bạn kiểm tra giúp tôi.', '货还没到，请帮我查一下。'],
-  ]],
-];
-function renderPhrases() {
-  const q = $('q').value.trim().toLowerCase();
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-  const nq = norm(q);
-  $('phrases').innerHTML = PHRASES.map(([g, list]) => {
-    const items = list.filter(([v, z]) => !q || norm(v).includes(nq) || z.includes(q));
-    if (!items.length) return '';
-    return `<div class="grp"><h3>${esc(g)}</h3>` + items.map(([v, z]) =>
-      `<div class="ph"><div class="t"><div class="v">${esc(v)}</div><div class="z">${esc(z)}</div><div class="p">${esc(pinyinOf(z))}</div></div>
-       <button data-z="${esc(z)}" data-v="${esc(v)}" data-a="say" title="Đọc">🔊</button><button data-z="${esc(z)}" data-v="${esc(v)}" data-a="big" title="Phóng to">🔍</button></div>`).join('') + '</div>';
-  }).join('') || '<div class="empty">Không có câu này — anh qua tab Hội thoại gõ để dịch nhé.</div>';
-}
-$('q').addEventListener('input', renderPhrases);
-$('phrases').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-a]'); if (!b) return;
-  if (b.dataset.a === 'say') speak(b.dataset.z, 'zh');
-  else openBig(b.dataset.z, pinyinOf(b.dataset.z), b.dataset.v);
-});
-
-// ---------- Đổi tiền ----------
-const fmt = (n) => Math.round(n).toLocaleString('vi-VN');
-$('rate').value = localStorage.getItem('pd-rate') || 3650;
-function calc() {
-  const r = +$('rate').value || 0; localStorage.setItem('pd-rate', $('rate').value);
-  const c = +$('cny').value; $('cnyOut').textContent = c ? fmt(c * r) + ' đ' : '—';
-  const v = +$('vnd').value; $('vndOut').textContent = v && r ? (v / r).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' ¥' : '—';
-  const bale = +$('bale').value, pairs = +$('pairs').value, ship = +$('ship').value || 0;
-  if (bale && pairs && r) {
-    const per = (bale * r + ship) / pairs;
-    $('pairOut').textContent = fmt(per) + ' đ / đôi';
-    $('pairNote').textContent = `Cả kiện: ${fmt(bale * r + ship)} đ (hàng ${fmt(bale * r)} đ + ship ${fmt(ship)} đ)`;
-  } else { $('pairOut').textContent = '—'; $('pairNote').textContent = ''; }
-}
-['rate', 'cny', 'vnd', 'bale', 'pairs', 'ship'].forEach((id) => $(id).addEventListener('input', calc));
-$('sayCny').onclick = () => { const c = $('cny').value; if (c) speak(c + '元', 'zh'); else toast('Anh nhập số tệ trước'); };
-calc();
-
 // ---------- Khởi động ----------
 render();
-loadPinyin().then(() => { renderPhrases(); render(); });
-renderPhrases();
+loadPinyin();
 
 if ('serviceWorker' in navigator) {
   const hadCtrl = !!navigator.serviceWorker.controller;
