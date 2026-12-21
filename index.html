@@ -169,7 +169,7 @@
 <div id="toast"></div>
 
 <script>
-const APP_VER = 1; // tăng cùng VERSION trong sw.js
+const APP_VER = 2; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -303,6 +303,23 @@ function fixVi(zh, vi) {
   return vi;
 }
 
+// Chiều Việt → Trung: viết lại từ lóng trước khi dịch, rồi sửa thuật ngữ sau khi dịch
+function prepVi(vi) {
+  return vi.normalize('NFC')
+    .replace(/(giày dép|giày|dép|hàng|đồ|túi) si(?![\p{L}])/giu, '$1 second hand')
+    .replace(/mã vận đơn/gi, 'số vận đơn chuyển phát');
+}
+function fixZh(vi, zh) {
+  vi = vi.normalize('NFC').toLowerCase();
+  if (/mã vận đơn/.test(vi)) zh = zh.replace(/(运输|货运|发货|快递|物流|运单|跟踪|追踪|送货|配送|提单)+(代码|编号|号码|单号|单号码|号)|运单号?|提单号?/g, '物流单号').replace(/物流单号码/g, '物流单号').replace(/寄(送)?(?=物流单号)/g, '发');
+  if (/loại (1|một)(?!\d)/.test(vi)) zh = zh.replace(/头等货?|一等货?|1类货?|一类货?|第一类货?|1级货?|1型货?|一级货?/g, '一级货').replace(/一级货(品|物|商品|产品)/g, '一级货');
+  if (/loại (2|hai)(?!\d)/.test(vi)) zh = zh.replace(/二等货?|2类货?|第?二类货?|2级货?|2型货?|二级货?/g, '二级货').replace(/二级货(品|物|商品|产品)/g, '二级货');
+  if (/cọc/.test(vi)) zh = zh.replace(/押金|订金|保证金|存款/g, '定金');
+  if (/kiện/.test(vi)) zh = zh.replace(/这个?包裹/g, '这包').replace(/个包裹|件包裹|包裹/g, '包').replace(/个?类型 ?([123]) ?的包/g, (m, n) => '包' + '一二三'[n - 1] + '级货');
+  if (/bong keo/.test(vi)) zh = zh.replace(/有?(胶水|胶)(剥落|脱落|剥离)(的情况|了)?/g, '开胶');
+  return zh;
+}
+
 async function doTranslate(text, dir, autoSpeak) {
   text = text.trim(); if (!text) return;
   const live = document.createElement('div'); live.className = 'live'; live.textContent = 'Đang dịch…';
@@ -310,7 +327,8 @@ async function doTranslate(text, dir, autoSpeak) {
   $('log').appendChild(live); $('log').scrollTop = 1e9;
   try {
     const [sl, tl] = dir === 'vi2zh' ? ['vi', 'zh-CN'] : ['zh-CN', 'vi'];
-    let [dst] = await Promise.all([translate(text, sl, tl), loadPinyin()]);
+    let [dst] = await Promise.all([translate(dir === 'vi2zh' ? prepVi(text) : text, sl, tl), loadPinyin()]);
+    if (dir === 'vi2zh') dst = fixZh(text, dst);
     const zh = dir === 'vi2zh' ? dst : text;
     if (dir === 'zh2vi') dst = fixVi(text, dst);
     hist.push({ dir, src: text, dst, py: pinyinOf(zh), t: Date.now() });

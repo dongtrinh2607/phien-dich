@@ -1,6 +1,6 @@
 // Lưu app vào máy để mở được khi không có mạng (dịch vẫn cần mạng; câu mẫu + đổi tiền dùng offline được).
 // Mỗi lần nâng cấp: tăng VERSION (và APP_VER trong index.html).
-const VERSION = 'phien-dich-v1';
+const VERSION = 'phien-dich-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const PINYIN = 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js';
 
