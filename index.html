@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phiên Dịch Trung</title>
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dịch Trung">
+<style>
+  :root { --red:#c8102e; --gold:#ffd84d; --bg:#f5f3ef; --card:#fff; --ink:#1b1b1b; --mute:#777; --line:#e4e0d8; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,"Microsoft YaHei","PingFang SC",sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { background:var(--red); color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 14px 0; }
+  header h1 { margin:0 0 8px; font-size:18px; display:flex; align-items:center; gap:8px; }
+  header h1 small { font-weight:400; opacity:.75; font-size:12px; margin-left:auto; }
+  nav { display:flex; }
+  nav button { flex:1; background:none; border:0; color:#ffd7dc; font-size:15px; padding:10px 0 11px; border-bottom:3px solid transparent; font-weight:600; }
+  nav button.on { color:#fff; border-color:var(--gold); }
+  main { flex:1; overflow:hidden; position:relative; }
+  .tab { position:absolute; inset:0; overflow-y:auto; display:none; padding:12px 12px 20px; }
+  .tab.on { display:block; }
+  #tabChat.on { display:flex; flex-direction:column; padding:0; }
+
+  /* Hội thoại */
+  #log { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .empty { color:var(--mute); text-align:center; margin:auto; font-size:15px; line-height:1.6; padding:20px; }
+  .msg { max-width:92%; background:var(--card); border-radius:14px; padding:10px 12px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .msg.me { align-self:flex-end; border-top-right-radius:4px; background:#fff8e1; }
+  .msg.them { align-self:flex-start; border-top-left-radius:4px; }
+  .msg .src { font-size:14px; color:var(--mute); }
+  .msg .zh { font-size:24px; line-height:1.35; margin-top:4px; font-weight:600; }
+  .msg .py { font-size:13px; color:#a0522d; margin-top:2px; }
+  .msg .vi { font-size:19px; line-height:1.4; margin-top:4px; font-weight:600; }
+  .msg .acts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .msg .acts button, .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 11px; font-size:13px; color:#333; }
+  .live { align-self:center; color:var(--red); font-size:16px; font-style:italic; padding:4px 10px; }
+
+  #composer { background:#fff; border-top:1px solid var(--line); padding:8px 10px calc(env(safe-area-inset-bottom) + 10px); }
+  .typerow { display:flex; gap:8px; align-items:flex-end; }
+  textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font-size:16px; font-family:inherit; max-height:120px; min-height:44px; }
+  .send { background:var(--red); color:#fff; border:0; border-radius:12px; height:44px; padding:0 16px; font-size:15px; font-weight:700; }
+  .hint { font-size:12px; color:var(--mute); margin:4px 2px 8px; }
+  .mics { display:flex; gap:10px; }
+  .mic { flex:1; border:0; border-radius:16px; padding:14px 6px; font-size:17px; font-weight:700; color:#fff; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .mic small { font-weight:400; font-size:12px; opacity:.85; }
+  .mic.vi { background:#1f6f43; }
+  .mic.zh { background:var(--red); }
+  .mic.rec { animation:pulse 1s infinite; outline:4px solid var(--gold); }
+  @keyframes pulse { 50% { filter:brightness(1.25); } }
+
+  /* Câu mẫu */
+  .search { width:100%; border:1px solid var(--line); border-radius:12px; padding:11px; font-size:16px; margin-bottom:10px; }
+  .grp h3 { font-size:15px; color:var(--red); margin:16px 2px 8px; }
+  .ph { background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:8px; box-shadow:0 1px 2px rgba(0,0,0,.06); display:flex; gap:8px; align-items:center; }
+  .ph .t { flex:1; min-width:0; }
+  .ph .v { font-size:14px; color:#444; }
+  .ph .z { font-size:20px; font-weight:600; margin-top:2px; }
+  .ph .p { font-size:12px; color:#a0522d; }
+  .ph button { border:0; background:#fdecee; color:var(--red); width:42px; height:42px; border-radius:50%; font-size:18px; flex:none; }
+
+  /* Đổi tiền */
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .card h3 { margin:0 0 10px; font-size:16px; }
+  .row { display:flex; align-items:center; gap:8px; margin:8px 0; }
+  .row label { width:90px; font-size:14px; color:#444; }
+  .row input { flex:1; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:20px; font-weight:600; min-width:0; }
+  .row .u { width:44px; font-weight:700; }
+  .big { font-size:26px; font-weight:800; color:var(--red); margin-top:6px; }
+  .note { font-size:13px; color:var(--mute); line-height:1.5; }
+  .btn { border:0; background:var(--red); color:#fff; padding:11px 14px; border-radius:10px; font-size:15px; font-weight:700; }
+  .btn.ghost { background:#fff; color:var(--red); border:1px solid var(--red); }
+
+  /* Phóng to cho bạn TQ xem */
+  #big { position:fixed; inset:0; background:#fff; z-index:50; display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px); }
+  #big.on { display:flex; }
+  #big .inner { flex:1; display:flex; flex-direction:column; justify-content:center; text-align:center; transition:transform .3s; }
+  #big.flip .inner { transform:rotate(180deg); }
+  #bigZh { font-size:clamp(30px, 9vw, 64px); font-weight:700; line-height:1.3; }
+  #bigPy { font-size:18px; color:#a0522d; margin-top:10px; }
+  #bigVi { font-size:16px; color:var(--mute); margin-top:18px; }
+  #big .bar { display:flex; gap:8px; }
+  #big .bar button { flex:1; }
+  #toast { position:fixed; left:50%; bottom:120px; transform:translateX(-50%); background:#222; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:60; max-width:90%; text-align:center; }
+  #toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>译 Phiên Dịch Trung <small id="ver"></small></h1>
+  <nav>
+    <button data-tab="tabChat" class="on">Hội thoại</button>
+    <button data-tab="tabPhr">Câu mẫu</button>
+    <button data-tab="tabMoney">Đổi tiền</button>
+  </nav>
+</header>
+
+<main>
+  <!-- HỘI THOẠI -->
+  <section id="tabChat" class="tab on">
+    <div id="log"></div>
+    <div id="composer">
+      <div class="typerow">
+        <textarea id="inp" rows="1" placeholder="Gõ tiếng Việt, hoặc dán tin WeChat tiếng Trung…"></textarea>
+        <button class="send" id="sendBtn">Dịch</button>
+      </div>
+      <div class="hint">Tự nhận: chữ Việt → dịch sang Trung, chữ Hán → dịch sang Việt.</div>
+      <div class="mics">
+        <button class="mic vi" id="micVi">🎤 Anh nói<small>Tiếng Việt → Trung</small></button>
+        <button class="mic zh" id="micZh">🎤 对方说<small>Bạn TQ nói → Việt</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CÂU MẪU -->
+  <section id="tabPhr" class="tab">
+    <input class="search" id="q" placeholder="Tìm câu… (vd: giá, kiện, size, ship)">
+    <div id="phrases"></div>
+  </section>
+
+  <!-- ĐỔI TIỀN -->
+  <section id="tabMoney" class="tab">
+    <div class="card">
+      <h3>Tỷ giá</h3>
+      <div class="row"><label>1 tệ (¥) =</label><input id="rate" type="number" inputmode="decimal"><span class="u">đ</span></div>
+      <div class="note">Anh sửa tỷ giá theo giá chuyển tiền thực tế, app tự nhớ.</div>
+    </div>
+    <div class="card">
+      <h3>Tệ → Việt</h3>
+      <div class="row"><label>Số tệ</label><input id="cny" type="number" inputmode="decimal" placeholder="vd 1200"><span class="u">¥</span></div>
+      <div class="big" id="cnyOut">—</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost" id="sayCny">🔊 Đọc giá bằng tiếng Trung</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Việt → Tệ</h3>
+      <div class="row"><label>Số tiền Việt</label><input id="vnd" type="number" inputmode="numeric" placeholder="vd 5000000"><span class="u">đ</span></div>
+      <div class="big" id="vndOut">—</div>
+    </div>
+    <div class="card">
+      <h3>Tính giá 1 đôi</h3>
+      <div class="row"><label>Giá 1 kiện</label><input id="bale" type="number" inputmode="decimal" placeholder="tệ"><span class="u">¥</span></div>
+      <div class="row"><label>Số đôi</label><input id="pairs" type="number" inputmode="numeric" placeholder="vd 50"><span class="u">đôi</span></div>
+      <div class="row"><label>Ship về VN</label><input id="ship" type="number" inputmode="numeric" placeholder="đ cả kiện"><span class="u">đ</span></div>
+      <div class="big" id="pairOut">—</div>
+      <div class="note" id="pairNote"></div>
+    </div>
+  </section>
+</main>
+
+<div id="big">
+  <div class="inner">
+    <div id="bigZh"></div>
+    <div id="bigPy"></div>
+    <div id="bigVi"></div>
+  </div>
+  <div class="bar">
+    <button class="btn ghost" id="bigSay">🔊 Đọc</button>
+    <button class="btn ghost" id="bigFlip">🔄 Xoay cho bạn xem</button>
+    <button class="btn" id="bigClose">Đóng</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const APP_VER = 1; // tăng cùng VERSION trong sw.js
+document.getElementById('ver').textContent = 'bản ' + APP_VER;
+
+// ---------- Tiện ích ----------
+const $ = (id) => document.getElementById(id);
+const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
+function toast(t, ms = 2200) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), ms); }
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+
+// ---------- Tab ----------
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === b.dataset.tab));
+});
+
+// ---------- Dịch (Google → Google dự phòng → MyMemory) ----------
+async function fetchT(url, ms = 7000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function translate(text, sl, tl) {
+  const q = encodeURIComponent(text);
+  try {
+    const j = await fetchT(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${q}`);
+    const out = j[0].map((s) => s[0] || '').join('');
+    if (out.trim()) return out;
+  } catch (e) {}
+  try {
+    const j = await fetchT(`https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${sl}&tl=${tl}&q=${q}`);
+    let out = Array.isArray(j) ? j[0] : '';
+    if (Array.isArray(out)) out = out[0];
+    if (out && String(out).trim()) return String(out);
+  } catch (e) {}
+  const lp = (sl === 'vi' ? 'vi' : 'zh-CN') + '|' + (tl === 'vi' ? 'vi' : 'zh-CN');
+  const j = await fetchT(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=${lp}`);
+  if (j && j.responseData && j.responseData.translatedText) return j.responseData.translatedText;
+  throw new Error('no-translate');
+}
+
+// ---------- Pinyin (thư viện pinyin-pro, tải 1 lần rồi lưu) ----------
+let pyReady = null;
+function loadPinyin() {
+  if (pyReady) return pyReady;
+  pyReady = new Promise((res) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js';
+    s.onload = () => res(true); s.onerror = () => { pyReady = null; res(false); };
+    document.head.appendChild(s);
+  });
+  return pyReady;
+}
+function pinyinOf(zh) {
+  try { if (window.pinyinPro) return pinyinPro.pinyin(zh, { nonZh: 'consecutive' }); } catch (e) {}
+  return '';
+}
+
+// ---------- Đọc to ----------
+let voices = [];
+function loadVoices() { voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice(lang) {
+  const want = lang === 'zh' ? ['zh-CN', 'zh_CN', 'cmn', 'zh'] : ['vi-VN', 'vi_VN', 'vi'];
+  for (const w of want) { const v = voices.find((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith(w.toLowerCase().replace('_', '-'))); if (v) return v; }
+  return null;
+}
+let audioEl = null;
+function speak(text, lang) {
+  if (!text) return;
+  const v = ('speechSynthesis' in window) ? pickVoice(lang) : null;
+  if (v) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = v; u.lang = v.lang; u.rate = lang === 'zh' ? 0.9 : 1;
+    speechSynthesis.speak(u);
+    return;
+  }
+  // Máy không có giọng đọc → dùng giọng Google
+  const tl = lang === 'zh' ? 'zh-CN' : 'vi';
+  if (audioEl) audioEl.pause();
+  audioEl = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text.slice(0, 190))}`);
+  audioEl.play().catch(() => toast('Máy chưa có giọng đọc ' + (lang === 'zh' ? 'tiếng Trung' : 'tiếng Việt')));
+}
+
+// ---------- Lịch sử hội thoại ----------
+const HKEY = 'pd-history';
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { hist = []; }
+function saveHist() { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-200))); }
+
+function render() {
+  const log = $('log');
+  if (!hist.length) {
+    log.innerHTML = `<div class="empty">Bấm <b>🎤 Anh nói</b> rồi nói tiếng Việt,<br>app dịch sang tiếng Trung và đọc to cho bạn TQ nghe.<br><br>Bạn TQ trả lời thì bấm <b>🎤 对方说</b>.<br><br>Tin WeChat: dán vào ô dưới rồi bấm <b>Dịch</b>.</div>`;
+    return;
+  }
+  log.innerHTML = hist.map((m, i) => {
+    const zh = m.dir === 'vi2zh' ? m.dst : m.src;
+    const vi = m.dir === 'vi2zh' ? m.src : m.dst;
+    const py = m.py || '';
+    if (m.dir === 'vi2zh') return `<div class="msg me"><div class="src">🇻🇳 ${esc(vi)}</div><div class="zh">${esc(zh)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}
+      <div class="acts"><button data-a="say" data-i="${i}">🔊 Đọc</button><button data-a="big" data-i="${i}">🔍 Phóng to</button><button data-a="copy" data-i="${i}">📋 Chép tiếng Trung</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
+    return `<div class="msg them"><div class="src">🇨🇳 ${esc(zh)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
+      <div class="acts"><button data-a="say" data-i="${i}">🔊 Nghe lại</button><button data-a="copy" data-i="${i}">📋 Chép</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
+  }).join('') + `<div style="text-align:center;margin-top:6px"><button class="chip" id="clearAll">Xoá hết hội thoại</button></div>`;
+  log.scrollTop = log.scrollHeight;
+  const c = $('clearAll'); if (c) c.onclick = () => { if (confirm('Xoá toàn bộ hội thoại?')) { hist = []; saveHist(); render(); } };
+}
+$('log').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const m = hist[+b.dataset.i]; if (!m) return;
+  const zh = m.dir === 'vi2zh' ? m.dst : m.src;
+  if (b.dataset.a === 'say') speak(zh, 'zh');
+  if (b.dataset.a === 'big') openBig(zh, m.py, m.src);
+  if (b.dataset.a === 'copy') copy(m.dir === 'vi2zh' ? m.dst : m.dst);
+  if (b.dataset.a === 'del') { hist.splice(+b.dataset.i, 1); saveHist(); render(); }
+});
+async function copy(t) {
+  try { await navigator.clipboard.writeText(t); toast('Đã chép, dán vào WeChat được rồi'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Đã chép'); }
+}
+
+// Sửa từ ngữ cho đúng nghề buôn giày si (máy dịch hay dịch "包" thành "túi")
+function fixVi(zh, vi) {
+  if (/[一这那每几半整]包|包货|大包|小包|包鞋/.test(zh)) vi = vi.replace(/\btúi\b/g, 'kiện').replace(/\bTúi\b/g, 'Kiện').replace(/\bgói\b/g, 'kiện').replace(/\bGói\b/g, 'Kiện');
+  if (/一级货|一级/.test(zh)) vi = vi.replace(/(loại |hàng )?(hạng nhất|cấp một|cấp 1|hạng 1|loại một)/gi, 'loại 1');
+  if (/二级货|二级/.test(zh)) vi = vi.replace(/(loại |hàng )?(hạng hai|cấp hai|cấp 2|hạng 2|loại hai)/gi, 'loại 2');
+  if (/三级货|三级/.test(zh)) vi = vi.replace(/(loại |hàng )?(hạng ba|cấp ba|cấp 3|hạng 3|loại ba)/gi, 'loại 3');
+  if (/开胶/.test(zh)) vi = vi.replace(/keo mở ra|keo bị mở|không được dán keo|bị mở keo|mở keo|mở cao su|hở keo|bung keo/gi, 'bị bong keo');
+  if (/双/.test(zh)) vi = vi.replace(/\bcặp\b/g, 'đôi').replace(/\bCặp\b/g, 'Đôi');
+  if (/码/.test(zh)) vi = vi.replace(/\bmã (\d{2})/gi, 'size $1');
+  return vi;
+}
+
+async function doTranslate(text, dir, autoSpeak) {
+  text = text.trim(); if (!text) return;
+  const live = document.createElement('div'); live.className = 'live'; live.textContent = 'Đang dịch…';
+  if (!hist.length) $('log').innerHTML = '';
+  $('log').appendChild(live); $('log').scrollTop = 1e9;
+  try {
+    const [sl, tl] = dir === 'vi2zh' ? ['vi', 'zh-CN'] : ['zh-CN', 'vi'];
+    let [dst] = await Promise.all([translate(text, sl, tl), loadPinyin()]);
+    const zh = dir === 'vi2zh' ? dst : text;
+    if (dir === 'zh2vi') dst = fixVi(text, dst);
+    hist.push({ dir, src: text, dst, py: pinyinOf(zh), t: Date.now() });
+    saveHist(); render();
+    if (autoSpeak) speak(dir === 'vi2zh' ? dst : dst, dir === 'vi2zh' ? 'zh' : 'vi');
+  } catch (e) {
+    live.remove();
+    toast('Không dịch được — anh kiểm tra mạng rồi thử lại', 3000);
+  }
+}
+
+// Gõ / dán
+const inp = $('inp');
+inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 120) + 'px'; });
+$('sendBtn').onclick = () => {
+  const t = inp.value; if (!t.trim()) return;
+  inp.value = ''; inp.style.height = 'auto';
+  doTranslate(t, hasHan(t) ? 'zh2vi' : 'vi2zh', false);
+};
+
+// ---------- Nói (nhận giọng) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recBtn = null;
+function startRec(dir, btn) {
+  if (rec) { rec.stop(); return; }
+  if (!SR) { toast('Máy này chưa nghe được trực tiếp. Anh bấm vào ô gõ, chọn 🎤 trên bàn phím để nói, rồi bấm Dịch.', 4500); inp.focus(); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  rec = new SR();
+  rec.lang = dir === 'vi2zh' ? 'vi-VN' : 'zh-CN';
+  rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  recBtn = btn; btn.classList.add('rec');
+  let finalText = '';
+  if (!hist.length) $('log').innerHTML = '';
+  const live = document.createElement('div'); live.className = 'live';
+  live.textContent = dir === 'vi2zh' ? 'Anh nói đi…' : '请说中文…';
+  $('log').appendChild(live); $('log').scrollTop = 1e9;
+  rec.onresult = (e) => {
+    let interim = ''; finalText = '';
+    for (const r of e.results) { if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
+    live.textContent = finalText + interim;
+  };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Anh cho phép app dùng micro trong cài đặt trình duyệt nhé', 3500);
+    else if (e.error === 'no-speech') toast('Chưa nghe thấy gì, anh bấm lại nhé');
+  };
+  rec.onend = () => {
+    btn.classList.remove('rec'); rec = null;
+    const t = (finalText || live.textContent).trim();
+    live.remove();
+    if (t && t !== 'Anh nói đi…' && t !== '请说中文…') doTranslate(t, dir, true);
+    else if (!hist.length) render();
+  };
+  try { rec.start(); } catch (e) { btn.classList.remove('rec'); rec = null; live.remove(); }
+}
+$('micVi').onclick = () => startRec('vi2zh', $('micVi'));
+$('micZh').onclick = () => startRec('zh2vi', $('micZh'));
+
+// ---------- Phóng to ----------
+let bigText = '';
+function openBig(zh, py, vi) {
+  bigText = zh; $('bigZh').textContent = zh; $('bigPy').textContent = py || ''; $('bigVi').textContent = vi || '';
+  $('big').classList.remove('flip'); $('big').classList.add('on');
+}
+$('bigClose').onclick = () => $('big').classList.remove('on');
+$('bigFlip').onclick = () => $('big').classList.toggle('flip');
+$('bigSay').onclick = () => speak(bigText, 'zh');
+
+// ---------- Câu mẫu buôn giày si ----------
+const PHRASES = [
+  ['Chào hỏi · WeChat', [
+    ['Xin chào, tôi là người Việt Nam, chuyên buôn giày nữ second hand.', '你好，我是越南人，专门做二手女鞋生意。'],
+    ['Bạn có WeChat không? Kết bạn nhé.', '你有微信吗？加个好友吧。'],
+    ['Tôi không biết tiếng Trung, tôi dùng app dịch, mong bạn thông cảm.', '我不会中文，用翻译软件跟你沟通，请多包涵。'],
+    ['Bạn nói chậm lại được không?', '你可以说慢一点吗？'],
+    ['Bạn gõ chữ cho tôi xem được không?', '你可以打字给我看吗？'],
+    ['Cảm ơn, hợp tác vui vẻ!', '谢谢，合作愉快！'],
+  ]],
+  ['Hỏi hàng', [
+    ['Bạn có những loại giày nữ second hand nào?', '你们有哪些二手女鞋？'],
+    ['Gửi ảnh và video hàng thật cho tôi xem.', '请发实拍图片和视频给我看看。'],
+    ['Một kiện bao nhiêu đôi?', '一包有多少双？'],
+    ['Một kiện nặng bao nhiêu kg?', '一包多少公斤？'],
+    ['Hàng này là loại mấy?', '这批货是几级货？'],
+    ['Tôi cần hàng loại 1, đẹp từ 90% trở lên.', '我要一级货，九成新以上的。'],
+    ['Có giày da thật không?', '有真皮鞋吗？'],
+    ['Có bốt, cao gót, sandal, giày thể thao không?', '有靴子、高跟鞋、凉鞋、运动鞋吗？'],
+    ['Có hàng mới về chưa?', '有新货到了吗？'],
+    ['Tôi đến kho xem hàng được không?', '我可以去仓库看货吗？'],
+  ]],
+  ['Giá · Mặc cả', [
+    ['Một kiện giá bao nhiêu?', '一包多少钱？'],
+    ['Bán theo đôi hay theo kg?', '按双卖还是按公斤卖？'],
+    ['Đắt quá, bớt cho tôi một chút được không?', '太贵了，能便宜一点吗？'],
+    ['Tôi lấy số lượng nhiều, cho tôi giá tốt nhé.', '我拿货量大，给个好价格吧。'],
+    ['Giá này đã gồm phí vận chuyển chưa?', '这个价格包含运费吗？'],
+    ['Giá thấp nhất là bao nhiêu?', '最低价是多少？'],
+    ['Tôi muốn hợp tác lâu dài, tháng nào cũng lấy hàng.', '我想长期合作，每个月都会拿货。'],
+  ]],
+  ['Chất lượng · Hàng lỗi', [
+    ['Hàng có bị rách, bong keo, mốc không?', '货里有破损、开胶、发霉的吗？'],
+    ['Tỷ lệ hàng lỗi khoảng bao nhiêu?', '次品率大概是多少？'],
+    ['Hàng lỗi có được đổi hoặc trừ tiền không?', '次品可以换货或者扣钱吗？'],
+    ['Giày đã được vệ sinh chưa?', '鞋子清洗过了吗？'],
+    ['Kiện này lẫn nhiều giày nam, tôi chỉ cần giày nữ.', '这包混了很多男鞋，我只要女鞋。'],
+    ['Lô hàng lần này kém hơn lần trước.', '这次的货比上次差。'],
+  ]],
+  ['Size', [
+    ['Size từ 35 đến 39.', '尺码35到39码。'],
+    ['Tôi cần nhiều size nhỏ 35, 36, 37.', '我需要多一些小码，35、36、37码。'],
+    ['Không lấy size to từ 40 trở lên.', '40码以上的大码不要。'],
+  ]],
+  ['Đặt cọc · Thanh toán', [
+    ['Phải đặt cọc bao nhiêu?', '要付多少定金？'],
+    ['Tôi thanh toán qua Alipay.', '我用支付宝付款。'],
+    ['Tôi thanh toán qua WeChat.', '我用微信付款。'],
+    ['Tôi đã chuyển tiền rồi, bạn kiểm tra giúp.', '我已经付款了，请查收。'],
+    ['Gửi phiếu hàng cho tôi.', '请把发货单发给我。'],
+  ]],
+  ['Vận chuyển', [
+    ['Khi nào gửi hàng?', '什么时候发货？'],
+    ['Gửi về Hà Nội mất mấy ngày?', '发到河内要几天？'],
+    ['Phí vận chuyển một kg bao nhiêu?', '运费一公斤多少钱？'],
+    ['Gửi mã vận đơn cho tôi.', '请把物流单号发给我。'],
+    ['Hàng gửi đi chưa?', '货发了吗？'],
+    ['Tôi nhận được hàng rồi.', '我已经收到货了。'],
+    ['Hàng chưa đến, bạn kiểm tra giúp tôi.', '货还没到，请帮我查一下。'],
+  ]],
+];
+function renderPhrases() {
+  const q = $('q').value.trim().toLowerCase();
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const nq = norm(q);
+  $('phrases').innerHTML = PHRASES.map(([g, list]) => {
+    const items = list.filter(([v, z]) => !q || norm(v).includes(nq) || z.includes(q));
+    if (!items.length) return '';
+    return `<div class="grp"><h3>${esc(g)}</h3>` + items.map(([v, z]) =>
+      `<div class="ph"><div class="t"><div class="v">${esc(v)}</div><div class="z">${esc(z)}</div><div class="p">${esc(pinyinOf(z))}</div></div>
+       <button data-z="${esc(z)}" data-v="${esc(v)}" data-a="say" title="Đọc">🔊</button><button data-z="${esc(z)}" data-v="${esc(v)}" data-a="big" title="Phóng to">🔍</button></div>`).join('') + '</div>';
+  }).join('') || '<div class="empty">Không có câu này — anh qua tab Hội thoại gõ để dịch nhé.</div>';
+}
+$('q').addEventListener('input', renderPhrases);
+$('phrases').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  if (b.dataset.a === 'say') speak(b.dataset.z, 'zh');
+  else openBig(b.dataset.z, pinyinOf(b.dataset.z), b.dataset.v);
+});
+
+// ---------- Đổi tiền ----------
+const fmt = (n) => Math.round(n).toLocaleString('vi-VN');
+$('rate').value = localStorage.getItem('pd-rate') || 3650;
+function calc() {
+  const r = +$('rate').value || 0; localStorage.setItem('pd-rate', $('rate').value);
+  const c = +$('cny').value; $('cnyOut').textContent = c ? fmt(c * r) + ' đ' : '—';
+  const v = +$('vnd').value; $('vndOut').textContent = v && r ? (v / r).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' ¥' : '—';
+  const bale = +$('bale').value, pairs = +$('pairs').value, ship = +$('ship').value || 0;
+  if (bale && pairs && r) {
+    const per = (bale * r + ship) / pairs;
+    $('pairOut').textContent = fmt(per) + ' đ / đôi';
+    $('pairNote').textContent = `Cả kiện: ${fmt(bale * r + ship)} đ (hàng ${fmt(bale * r)} đ + ship ${fmt(ship)} đ)`;
+  } else { $('pairOut').textContent = '—'; $('pairNote').textContent = ''; }
+}
+['rate', 'cny', 'vnd', 'bale', 'pairs', 'ship'].forEach((id) => $(id).addEventListener('input', calc));
+$('sayCny').onclick = () => { const c = $('cny').value; if (c) speak(c + '元', 'zh'); else toast('Anh nhập số tệ trước'); };
+calc();
+
+// ---------- Khởi động ----------
+render();
+loadPinyin().then(() => { renderPhrases(); render(); });
+renderPhrases();
+
+if ('serviceWorker' in navigator) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) location.reload(); });
+}
+</script>
+</body>
+</html>
