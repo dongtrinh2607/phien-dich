@@ -56,16 +56,6 @@
   .btn { border:0; background:var(--red); color:#fff; padding:11px 14px; border-radius:10px; font-size:15px; font-weight:700; }
   .btn.ghost { background:#fff; color:var(--red); border:1px solid var(--red); }
 
-  /* Phóng to cho bạn TQ xem */
-  #big { position:fixed; inset:0; background:#fff; z-index:50; display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px); }
-  #big.on { display:flex; }
-  #big .inner { flex:1; display:flex; flex-direction:column; justify-content:center; text-align:center; transition:transform .3s; }
-  #big.flip .inner { transform:rotate(180deg); }
-  #bigZh { font-size:clamp(30px, 9vw, 64px); font-weight:700; line-height:1.3; }
-  #bigPy { font-size:18px; color:#a0522d; margin-top:10px; }
-  #bigVi { font-size:16px; color:var(--mute); margin-top:18px; }
-  #big .bar { display:flex; gap:8px; }
-  #big .bar button { flex:1; }
   #toast { position:fixed; left:50%; bottom:120px; transform:translateX(-50%); background:#222; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:60; max-width:90%; text-align:center; }
   #toast.on { opacity:1; }
 </style>
@@ -94,22 +84,10 @@
 
 </main>
 
-<div id="big">
-  <div class="inner">
-    <div id="bigZh"></div>
-    <div id="bigPy"></div>
-    <div id="bigVi"></div>
-  </div>
-  <div class="bar">
-    <button class="btn ghost" id="bigSay">🔊 Đọc</button>
-    <button class="btn ghost" id="bigFlip">🔄 Xoay cho bạn xem</button>
-    <button class="btn" id="bigClose">Đóng</button>
-  </div>
-</div>
 <div id="toast"></div>
 
 <script>
-const APP_VER = 6; // tăng cùng VERSION trong sw.js
+const APP_VER = 7; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -194,33 +172,6 @@ function pinyinOf(zh) {
   return '';
 }
 
-// ---------- Đọc to ----------
-let voices = [];
-function loadVoices() { voices = speechSynthesis.getVoices(); }
-if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-function pickVoice(lang) {
-  const want = lang === 'zh' ? ['zh-CN', 'zh_CN', 'cmn', 'zh'] : ['vi-VN', 'vi_VN', 'vi'];
-  for (const w of want) { const v = voices.find((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith(w.toLowerCase().replace('_', '-'))); if (v) return v; }
-  return null;
-}
-let audioEl = null;
-function speak(text, lang) {
-  if (!text) return;
-  const v = ('speechSynthesis' in window) ? pickVoice(lang) : null;
-  if (v) {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = v; u.lang = v.lang; u.rate = lang === 'zh' ? 0.9 : 1;
-    speechSynthesis.speak(u);
-    return;
-  }
-  // Máy không có giọng đọc → dùng giọng Google
-  const tl = lang === 'zh' ? 'zh-CN' : 'vi';
-  if (audioEl) audioEl.pause();
-  audioEl = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text.slice(0, 190))}`);
-  audioEl.play().catch(() => toast('Máy chưa có giọng đọc ' + (lang === 'zh' ? 'tiếng Trung' : 'tiếng Việt')));
-}
-
 // ---------- Lịch sử hội thoại ----------
 const HKEY = 'pd-history';
 let hist = [];
@@ -247,7 +198,7 @@ function render() {
       ${m.lines.map((l) => `<div class="ln"><div class="o">${esc(l.src)}</div><div class="d">${esc(l.dst)}</div></div>`).join('')}
       <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép bản dịch</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
     if (m.dir === 'vi2zh') return `<div class="msg me"><div class="src">🇻🇳 ${esc(vi)}${tag(m)}</div><div class="zh">${esc(zh)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}
-      <div class="acts"><button data-a="say" data-i="${i}">🔊 Đọc</button><button data-a="big" data-i="${i}">🔍 Phóng to</button><button data-a="copy" data-i="${i}">📋 Chép tiếng Trung</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
+      <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép tiếng Trung</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
     return `<div class="msg them"><div class="src">🇨🇳 ${esc(zh)}${tag(m)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
       <div class="acts"><button data-a="say" data-i="${i}">🔊 Nghe lại</button><button data-a="copy" data-i="${i}">📋 Chép</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
   }).join('') + `<div style="text-align:center;margin-top:6px"><button class="chip" id="clearAll">Xoá hết hội thoại</button></div>`;
@@ -258,8 +209,6 @@ $('log').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const m = hist[+b.dataset.i]; if (!m) return;
   const zh = m.dir === 'vi2zh' ? m.dst : m.src;
-  if (b.dataset.a === 'say') speak(zh, 'zh');
-  if (b.dataset.a === 'big') openBig(zh, m.py, m.src);
   if (b.dataset.a === 'copy') copy(m.dst, m.dir !== 'vi2zh');
   if (b.dataset.a === 'del') { hist.splice(+b.dataset.i, 1); saveHist(); render(); }
 });
@@ -402,16 +351,6 @@ $('mic').onclick = () => {
   };
   try { rec.start(); $('mic').classList.add('rec'); $('mic').textContent = '● Đang nghe… bấm để dừng'; } catch (e) { micOff(); useKeyboard(); }
 };
-
-// ---------- Phóng to ----------
-let bigText = '';
-function openBig(zh, py, vi) {
-  bigText = zh; $('bigZh').textContent = zh; $('bigPy').textContent = py || ''; $('bigVi').textContent = vi || '';
-  $('big').classList.remove('flip'); $('big').classList.add('on');
-}
-$('bigClose').onclick = () => $('big').classList.remove('on');
-$('bigFlip').onclick = () => $('big').classList.toggle('flip');
-$('bigSay').onclick = () => speak(bigText, 'zh');
 
 // ---------- Khởi động ----------
 render();
