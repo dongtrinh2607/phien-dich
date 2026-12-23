@@ -30,7 +30,6 @@
   .msg.them { align-self:flex-start; border-top-left-radius:4px; }
   .msg .src { font-size:14px; color:var(--mute); }
   .msg .zh { font-size:24px; line-height:1.35; margin-top:4px; font-weight:600; }
-  .msg .py { font-size:13px; color:#a0522d; margin-top:2px; }
   .msg .vi { font-size:19px; line-height:1.4; margin-top:4px; font-weight:600; }
   .msg .acts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
   .msg .acts button, .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 11px; font-size:13px; color:#333; }
@@ -87,7 +86,7 @@
 <div id="toast"></div>
 
 <script>
-const APP_VER = 7; // tăng cùng VERSION trong sw.js
+const APP_VER = 8; // tăng cùng VERSION trong sw.js
 document.getElementById('ver').textContent = 'bản ' + APP_VER;
 
 // ---------- Tiện ích ----------
@@ -155,23 +154,6 @@ async function translateAI(text, dir) {
   return null;
 }
 
-// ---------- Pinyin (thư viện pinyin-pro, tải 1 lần rồi lưu) ----------
-let pyReady = null;
-function loadPinyin() {
-  if (pyReady) return pyReady;
-  pyReady = new Promise((res) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js';
-    s.onload = () => res(true); s.onerror = () => { pyReady = null; res(false); };
-    document.head.appendChild(s);
-  });
-  return pyReady;
-}
-function pinyinOf(zh) {
-  try { if (window.pinyinPro) return pinyinPro.pinyin(zh, { nonZh: 'consecutive' }); } catch (e) {}
-  return '';
-}
-
 // ---------- Lịch sử hội thoại ----------
 const HKEY = 'pd-history';
 let hist = [];
@@ -193,14 +175,13 @@ function render() {
   log.innerHTML = hist.map((m, i) => {
     const zh = m.dir === 'vi2zh' ? m.dst : m.src;
     const vi = m.dir === 'vi2zh' ? m.src : m.dst;
-    const py = m.py || '';
     if (m.dir === 'img') return `<div class="msg them"><div class="src">📷 Ảnh${tag(m)}</div>${m.thumb ? `<img class="thumb" src="${esc(m.thumb)}" alt="Ảnh đã dịch">` : ''}
       ${m.lines.map((l) => `<div class="ln"><div class="o">${esc(l.src)}</div><div class="d">${esc(l.dst)}</div></div>`).join('')}
       <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép bản dịch</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
-    if (m.dir === 'vi2zh') return `<div class="msg me"><div class="src">🇻🇳 ${esc(vi)}${tag(m)}</div><div class="zh">${esc(zh)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}
+    if (m.dir === 'vi2zh') return `<div class="msg me"><div class="src">🇻🇳 ${esc(vi)}${tag(m)}</div><div class="zh">${esc(zh)}</div>
       <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép tiếng Trung</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
-    return `<div class="msg them"><div class="src">🇨🇳 ${esc(zh)}${tag(m)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
-      <div class="acts"><button data-a="say" data-i="${i}">🔊 Nghe lại</button><button data-a="copy" data-i="${i}">📋 Chép</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
+    return `<div class="msg them"><div class="src">🇨🇳 ${esc(zh)}${tag(m)}</div><div class="vi">${esc(vi)}</div>
+      <div class="acts"><button data-a="copy" data-i="${i}">📋 Chép</button><button data-a="del" data-i="${i}">✕</button></div></div>`;
   }).join('') + `<div style="text-align:center;margin-top:6px"><button class="chip" id="clearAll">Xoá hết hội thoại</button></div>`;
   log.scrollTop = log.scrollHeight;
   const c = $('clearAll'); if (c) c.onclick = () => { if (confirm('Xoá toàn bộ hội thoại?')) { hist = []; saveHist(); render(); } };
@@ -253,16 +234,13 @@ async function doTranslate(text, dir) {
   $('log').appendChild(live); $('log').scrollTop = 1e9;
   try {
     const [sl, tl] = dir === 'vi2zh' ? ['vi', 'zh-CN'] : ['zh-CN', 'vi'];
-    const pyWait = loadPinyin();
     let dst = await translateAI(text, dir);
     const ai = !!dst;
     if (!ai) {
       dst = await translate(dir === 'vi2zh' ? prepVi(text) : text, sl, tl);
       dst = dir === 'vi2zh' ? fixZh(text, dst) : fixVi(text, dst);
     }
-    await pyWait;
-    const zh = dir === 'vi2zh' ? dst : text;
-    hist.push({ dir, src: text, dst, py: pinyinOf(zh), ai, t: Date.now() });
+    hist.push({ dir, src: text, dst, ai, t: Date.now() });
     saveHist(); render();
   } catch (e) {
     live.remove();
@@ -336,7 +314,6 @@ $('mic').onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const useKeyboard = () => { toast('Máy này không cho app nghe trực tiếp. Anh chạm ô gõ, bấm 🎤 trên bàn phím để nói, rồi bấm Dịch', 5500); inp.focus(); };
   if (!SR) { useKeyboard(); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
   const before = inp.value; let heard = '', err = '';
   rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false;
   rec.onresult = (e) => { heard = [...e.results].map((r) => r[0].transcript).join('').trim(); inp.value = heard; grow(); };
@@ -354,7 +331,6 @@ $('mic').onclick = () => {
 
 // ---------- Khởi động ----------
 render();
-loadPinyin();
 
 if ('serviceWorker' in navigator) {
   const hadCtrl = !!navigator.serviceWorker.controller;
